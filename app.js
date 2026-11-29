@@ -103,16 +103,35 @@
   let recognition = null;
   let isRecording = false;
 
+  function unlockSpeech(){
+    if(!("speechSynthesis" in window)) return;
+    try{
+      const u = new SpeechSynthesisUtterance("");
+      u.volume = 0;
+      window.speechSynthesis.speak(u);
+    }catch(e){}
+  }
+
   function speak(text){
     if(!voiceOn) return;
-    if(!("speechSynthesis" in window)) return;
+    if(!("speechSynthesis" in window)) { toast("Voice output not supported"); return; }
     try{
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "en-US";
       u.rate = 1.0;
-      window.speechSynthesis.speak(u);
-    }catch(e){}
+      u.volume = 1.0;
+      u.pitch = 1.0;
+      const voices = window.speechSynthesis.getVoices();
+      if(voices && voices.length){
+        const v = voices.find(vv => vv.lang && vv.lang.toLowerCase().startsWith("en")) || voices[0];
+        if(v) u.voice = v;
+      }
+      u.onerror = (e) => { console.log("TTS error", e && e.error); };
+      u.onend = () => {};
+      // Small delay helps Chrome actually speak after cancel()
+      setTimeout(() => { window.speechSynthesis.speak(u); }, 50);
+    }catch(e){ console.log("speak err", e); }
   }
 
   function startRecording(){
@@ -229,6 +248,7 @@
   let isSending = false;
   async function send(){
     if(isSending) return;
+    unlockSpeech();
     const input = $("#input");
     const text = input.value.trim();
     if(!text) return;
@@ -291,6 +311,7 @@
 
   // ---------- Init ----------
   function init(){
+    if("speechSynthesis" in window){ try{ window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged = function(){ window.speechSynthesis.getVoices(); }; }catch(e){} }
     initBg();
     if(!chats.length) newChat();
     else { if(!activeId) activeId = chats[0].id; }
